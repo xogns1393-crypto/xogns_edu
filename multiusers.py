@@ -77,10 +77,6 @@ TITLE_SYSTEM_PROMPT = (
 # 로깅 설정
 # ──────────────────────────────────────────────
 def setup_logging() -> logging.Logger:
-    log_dir = PROJECT_ROOT / "logs"
-    log_dir.mkdir(exist_ok=True)
-    log_file = log_dir / f"multiusers_{datetime.now().strftime('%Y%m%d')}.log"
-
     logger = logging.getLogger("multiusers_chatbot")
     logger.setLevel(logging.WARNING)
     logger.handlers.clear()
@@ -90,16 +86,28 @@ def setup_logging() -> logging.Logger:
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-    file_handler = logging.FileHandler(log_file, encoding="utf-8")
-    file_handler.setLevel(logging.WARNING)
-    file_handler.setFormatter(formatter)
-
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.WARNING)
     console_handler.setFormatter(formatter)
-
-    logger.addHandler(file_handler)
     logger.addHandler(console_handler)
+
+    # Streamlit Cloud 등 읽기 전용 환경에서는 파일 로그를 건너뛴다.
+    log_candidates = [
+        PROJECT_ROOT / "logs",
+        Path(tempfile.gettempdir()) / "ktena_logs",
+    ]
+    for log_dir in log_candidates:
+        try:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            log_file = log_dir / f"multiusers_{datetime.now().strftime('%Y%m%d')}.log"
+            file_handler = logging.FileHandler(log_file, encoding="utf-8")
+            file_handler.setLevel(logging.WARNING)
+            file_handler.setFormatter(formatter)
+            logger.addHandler(file_handler)
+            break
+        except (OSError, PermissionError):
+            continue
+
     logger.propagate = False
 
     for noisy_logger in (
